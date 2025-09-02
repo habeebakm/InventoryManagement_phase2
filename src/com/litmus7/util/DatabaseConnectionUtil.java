@@ -10,7 +10,6 @@ public class DatabaseConnectionUtil {
 
     private static final Logger logger = Logger.getLogger(DatabaseConnectionUtil.class.getName());
 
-    // Direct database configuration (example for MySQL)
     private static final String URL = "jdbc:mysql://localhost:3306/inventorydb";
     private static final String USERNAME = "root";
     private static final String PASSWORD = "root123";

@@ -9,8 +9,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import com.litmus7.dao.InventoryDAO;
 import com.litmus7.dto.Inventory;
@@ -19,28 +17,25 @@ import com.litmus7.constants.files;
 
 public class InventoryService {
 
-    private static final Logger logger = Logger.getLogger(InventoryService.class.getName());
     private final InventoryDAO dao = new InventoryDAO();
-
     public File[] getCsvFiles() {
         File inputDir = new File(files.INPUT_FOLDER);
         if (!inputDir.exists() || !inputDir.isDirectory()) {
-            logger.warning("Input folder does not exist: " + files.INPUT_FOLDER);
             return null;
         }
         return inputDir.listFiles((dir, name) -> name.endsWith(".csv"));
     }
 
+    
     public boolean processSingleFile(File csvFile) {
         Connection conn = null;
         boolean success = false;
 
         try {
-            logger.info("Processing file: " + csvFile.getName());
-            List<Inventory> items = parseFileToInventoryList(csvFile);
 
+            List<Inventory> items = parseFileToInventoryList(csvFile);
             if (items.isEmpty()) {
-                logger.warning("File " + csvFile.getName() + " is empty. Moving to error folder.");
+
                 moveFile(csvFile, files.ERROR_FOLDER);
                 return false;
             }
@@ -48,30 +43,32 @@ public class InventoryService {
             conn = DatabaseConnectionUtil.getConnection();
             conn.setAutoCommit(false);
 
+            
             dao.insertBatch(items, conn);
 
+            
             conn.commit();
             success = true;
             moveFile(csvFile, files.PROCESSED_FOLDER);
-            logger.info("File " + csvFile.getName() + " processed successfully.");
 
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Error processing file " + csvFile.getName(), e);
+        	
             try {
                 if (conn != null) conn.rollback();
             } catch (SQLException ex) {
-                logger.log(Level.SEVERE, "Failed to rollback transaction", ex);
+                ex.printStackTrace();
             }
             moveFile(csvFile, files.ERROR_FOLDER);
-        } finally {
-            try {
-                if (conn != null) conn.close();
-            } catch (SQLException e) {
-                logger.log(Level.WARNING, "Failed to close database connection", e);
-            }
+            success = false;
+
+        } finally 
+        {
+            
         }
+
         return success;
     }
+
 
     private List<Inventory> parseFileToInventoryList(File csvFile) throws IOException {
         List<Inventory> items = new ArrayList<>();
@@ -90,27 +87,24 @@ public class InventoryService {
                     throw new IOException("Invalid format in file: " + csvFile.getName());
                 }
 
-                int sku = Integer.parseInt(parts[0].replace("\"", "").trim());
-                String productName = parts[1].replace("\"", "").trim();
-                int quantity = Integer.parseInt(parts[2].replace("\"", "").trim());
-                float price = Float.parseFloat(parts[3].replace("\"", "").trim());
+                int sku = Integer.parseInt(parts[0].trim());
+                String productName = parts[1].trim();
+                int quantity = Integer.parseInt(parts[2].trim());
+                float price=Float.parseFloat(parts[3].trim());
 
                 items.add(new Inventory(sku, productName, quantity, price));
             }
-        }
-        return items;
+        }return items;
     }
 
-
+    
     private void moveFile(File file, String targetFolder) {
         try {
             Path targetPath = Paths.get(targetFolder, file.getName());
             Files.createDirectories(targetPath.getParent());
             Files.move(file.toPath(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-            logger.info("Moved file " + file.getName() + " to " + targetFolder);
         } catch (IOException e) {
-            logger.log(Level.SEVERE, "Failed to move file " + file.getName(), e);
+            e.printStackTrace();
         }
     }
-
 }
